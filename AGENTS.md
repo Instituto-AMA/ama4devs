@@ -95,3 +95,12 @@ Rules, layout map, and instructions for agents working in this repository.
   ffprobe -v error -show_entries format=duration -show_entries stream=codec_type \
     -of default=noprint_wrappers=1 ~/Desktop/ama4devs-asaas-mock.mp4
   ```
+
+## Local decision oracle (model-one)
+
+Some owner machines run model-one, a local decision model (Base Labs elephant-1) on `http://127.0.0.1:11500`. It answers closed questions (yes/no, choice, score) about a case with calibrated probabilities in about 0.1 to 0.3 s and writes no text or code. It is machine tooling: nothing here depends on it, and a machine without it skips this section.
+
+- Check first: `curl -fs --max-time 3 http://127.0.0.1:11500/health` must answer `"ready": true`. Down, or `503 gpu_busy`: decide yourself and go on. Never start, stop or restart it; before handing work to the local coder (opencode), run `model-one unload >/dev/null 2>&1`.
+- Ask with the deciding rule in the state: `POST /v1/decide` with `{"state": {"rules": "<the rule copied from this file>", "case": "..."}, "questions": {"q": {"type": "noul", "instructions": "..."}}}`. On measured project decisions the rule in the state raised accuracy by 7 to 14 points. Write in English, stay under about 16k tokens, put every question about one case in one request, leave `debias` off.
+- `GET /v1/templates` lists calibrated per-project questions; this repository has none yet.
+- It is a signal, never a proof: it does not replace the checks in "How to Verify a Change", and never decides a destructive or irreversible action.
