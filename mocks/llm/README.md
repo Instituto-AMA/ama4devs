@@ -76,6 +76,8 @@ The mock exposes the following provider routes and control endpoints:
 | `POST /v1/images/edits` | Edit an image (0.6.0, Vercel gateway format): multipart `model`, `prompt`, `image` (JPEG or PNG) and optional `mask`. Answers the photo it received as `data[0].b64_json` with `usage.cost`; nothing is edited. `401` without a bearer, `400` on a missing field or another media type, `413` past 32 MiB. |
 | `POST /images/edits` | Alias for `POST /v1/images/edits`. |
 | `POST /api/v1/images` | Edit an image (0.6.0, OpenRouter gateway format): JSON `model`, `prompt`, `input_references[0].image_url.url` (a JPEG or PNG data URL) and optional `markup`. Same answer and refusals. |
+| `POST /api/v1/systemone` | Answer a decision request (0.7.0, the decision model's surface at OpenRouter): JSON `state` and `questions`. The first scripted decision whose `contains` is in the JSON of `state` answers `{ model, provider: 'mock', answers, usage }` with the rule's `answers`. With no matching rule every `choice` question selects its first criterion (`{ choice, probabilities: { <first>: 1 } }`) and other question types get no answer. `401` without a bearer, `400` without `questions`. |
+| `POST /api/alpha/decisions` | Alias for `POST /api/v1/systemone`. |
 | `GET /_mock/llm/state` | Inspect current engine state: settings, rules, catalog, request count, version, boot errors. |
 | `GET /_mock/llm/settings` | Read runtime settings. |
 | `PUT /_mock/llm/settings` | Patch runtime settings. Returns `200` with updated settings or `400` with errors. |
@@ -90,7 +92,10 @@ The mock exposes the following provider routes and control endpoints:
 | `GET /_mock/llm/requests?limit=50` | List logged requests, newest first (up to `limit`, max 1000). |
 | `GET /_mock/llm/requests/:id` | Fetch a single logged request by ID. |
 | `DELETE /_mock/llm/requests` | Clear all logged requests (`204 No Content`). |
-| `POST /_mock/llm/reset` | Reset settings, rules, and catalog back to boot state, clear the request log and forget the Vercel and OpenRouter keys. |
+| `GET /_mock/llm/decisions` | List the scripted decisions, in the order they are tried. |
+| `POST /_mock/llm/decisions` | Add one or more scripted decisions, tried first: `{ contains, answers, times? }` (`contains`: text the JSON of the request's `state` must hold; `answers`: one object per question id; `times`: how many requests it answers). Returns `201` or `400`. |
+| `DELETE /_mock/llm/decisions` | Remove every scripted decision (`204 No Content`). |
+| `POST /_mock/llm/reset` | Reset settings, rules, and catalog back to boot state, clear the request log and forget the Vercel and OpenRouter keys and the scripted decisions. |
 | `POST /_vercel/v1/api-keys?teamId=` | Vercel key management (0.3.0): create an AI Gateway key (`purpose: ai-gateway`, `aiGatewayQuota {limitAmount, refreshPeriod}`); answers `apiKeyString` once and `apiKey.id`. |
 | `GET /_vercel/v1/api-keys?teamId=&purpose=ai-gateway` | List the team's keys with their budget and `quota.currentSpend`, never a key's value. |
 | `PATCH /_vercel/v1/api-keys/:id/quota?teamId=` | Change a key's budget (`{archived: true}` removes it). |
