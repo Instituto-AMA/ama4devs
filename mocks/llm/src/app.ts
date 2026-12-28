@@ -16,6 +16,7 @@ import {
 import { json, noContent, readJsonBody } from './http.ts'
 import { guardLocal } from './local-guard.ts'
 import { createStore, type Store } from './store.ts'
+import { createDecisions, type Decisions } from './decisions.ts'
 import { createOpenRouterKeys, type OpenRouterKeys } from './openrouter-keys.ts'
 import { createVercelKeys, type VercelKeys } from './vercel-keys.ts'
 import type {
@@ -49,6 +50,7 @@ export interface App {
   vercelKeys: VercelKeys
   /** The keys the OpenRouter management routes created. */
   openRouterKeys: OpenRouterKeys
+  decisions: Decisions
 }
 
 /** The files of the public directory: `/app.js`, `/style.css`, `/favicon.svg`. */
@@ -104,6 +106,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
   const store = createStore(config, { now, newId })
   const vercelKeys = createVercelKeys({ newId })
   const openRouterKeys = createOpenRouterKeys({ newId, now })
+  const decisions = createDecisions({ newId })
 
   /** The state the panel reads. */
   const state = (): Record<string, unknown> => ({
@@ -113,6 +116,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
     requestCount: store.requestCount(),
     vercelKeys: vercelKeys.list(),
     openRouterKeys: openRouterKeys.list(),
+    decisionRules: decisions.rules(),
     version: config.version,
     bootErrors: config.bootErrors,
   })
@@ -208,10 +212,14 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
       return json(entry)
     }
 
+    const scripted = await decisions.control(request, url)
+    if (scripted) return scripted
+
     if (pathname === '/_mock/llm/reset' && method === 'POST') {
       store.reset()
       vercelKeys.reset()
       openRouterKeys.reset()
+      decisions.reset()
       return json(state())
     }
 
@@ -565,6 +573,9 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
     const openRouter = await openRouterKeys.route(request, url)
     if (openRouter) return withCors(openRouter)
 
+    const decision = await decisions.route(request, url)
+    if (decision) return withCors(decision)
+
     if (method === 'GET' && (pathname === '/v1/models' || pathname === '/models')) {
       return withCors(json(vercelModels(store.catalog())))
     }
@@ -622,7 +633,7 @@ export function createApp(config: Config, deps: AppDeps = {}): App {
     return response
   }
 
-  return { fetch: fetchHandler, store, vercelKeys, openRouterKeys }
+  return { fetch: fetchHandler, store, vercelKeys, openRouterKeys, decisions }
 }
 
 /**
